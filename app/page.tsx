@@ -1,65 +1,179 @@
-import Image from "next/image";
+
+'use client';
+
+import { useState } from 'react';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { ChatArea } from '@/components/layout/ChatArea';
+import { NewChatModal } from '@/components/modal/NewChatModal';
+import { Conversation } from '@/lib/types/chat.types';
+
+// Données mockées
+const initialConversations: Conversation[] = [
+  {
+    id: '1',
+    user: {
+      id: 'u1',
+      name: 'Jean Dupont',
+      avatar: 'https://picsum.photos/50?random=1',
+      isOnline: true,
+    },
+    lastMessage: 'Salut, ça va ?',
+    lastMessageTimestamp: '12:30',
+    isActive: false,
+    messages: [
+      {
+        id: 'm1',
+        text: 'Bonjour, ça va bien, et toi ?',
+        timestamp: '12:25',
+        isSentByUser: false,
+      },
+      {
+        id: 'm2',
+        text: 'Super ! On se voit ce soir ?',
+        timestamp: '12:28',
+        isSentByUser: true,
+      },
+      {
+        id: 'm3',
+        text: 'Salut, ça va ?',
+        timestamp: '12:30',
+        isSentByUser: false,
+      },
+    ],
+  },
+  {
+    id: '2',
+    user: {
+      id: 'u2',
+      name: 'Marie Lambert',
+      avatar: 'https://picsum.photos/50?random=2',
+      isOnline: true,
+    },
+    lastMessage: "Je t'envoie le document",
+    lastMessageTimestamp: '10:15',
+    isActive: true,
+    messages: [
+      {
+        id: 'm4',
+        text: "Bonjour, as-tu eu le temps de regarder le document que je t'ai envoyé ?",
+        timestamp: '10:15',
+        isSentByUser: false,
+      },
+      {
+        id: 'm5',
+        text: "Oui, je l'ai reçu. Je te fais un retour cet après-midi.",
+        timestamp: '10:18',
+        isSentByUser: true,
+      },
+    ],
+  },
+];
 
 export default function Home() {
+  const [conversations, setConversations] = useState(initialConversations);
+  const [activeConversationId, setActiveConversationId] = useState('2');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const activeConversation = conversations.find(
+    (conv) => conv.id === activeConversationId
+  ) || null;
+
+  const handleSelectConversation = (id: string) => {
+    setActiveConversationId(id);
+    if (window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+  };
+
+  const handleDeleteConversation = (id: string) => {
+    setConversations((prev) => prev.filter((conv) => conv.id !== id));
+    // Si la conversation active est supprimée, sélectionner la première restante ou null
+    if (activeConversationId === id) {
+      const remaining = conversations.filter((conv) => conv.id !== id);
+      if (remaining.length > 0) {
+        setActiveConversationId(remaining[0].id);
+      } else {
+        setActiveConversationId('');
+      }
+    }
+  };
+
+  const handleSendMessage = (text: string) => {
+    if (!activeConversation) return;
+
+    const newMessage = {
+      id: `m${Date.now()}`,
+      text,
+      timestamp: new Date().toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      isSentByUser: true,
+    };
+
+    setConversations((prev) =>
+      prev.map((conv) => {
+        if (conv.id === activeConversation.id) {
+          return {
+            ...conv,
+            messages: [...conv.messages, newMessage],
+            lastMessage: text,
+            lastMessageTimestamp: newMessage.timestamp,
+          };
+        }
+        return conv;
+      })
+    );
+  };
+
+  const handleCreateConversation = (contactName: string) => {
+    const newConversation: Conversation = {
+      id: `conv-${Date.now()}`,
+      user: {
+        id: `u-${Date.now()}`,
+        name: contactName,
+        avatar: `https://picsum.photos/50?random=${Date.now()}`,
+        isOnline: true,
+      },
+      lastMessage: 'Nouvelle conversation',
+      lastMessageTimestamp: new Date().toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      isActive: false,
+      messages: [],
+    };
+
+    setConversations((prev) => [...prev, newConversation]);
+    setActiveConversationId(newConversation.id);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="flex h-screen w-full overflow-hidden">
+      <Sidebar
+        isOpen={isSidebarOpen}
+        onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+        onNewChat={() => setIsModalOpen(true)}
+        onSelectConversation={handleSelectConversation}
+        onDeleteConversation={handleDeleteConversation}
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+      />
+
+      <div className="flex-1">
+        <ChatArea
+          conversation={activeConversation}
+          onToggleSidebar={() => setIsSidebarOpen(true)}
+          onSendMessage={handleSendMessage}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
+
+      <NewChatModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onCreate={handleCreateConversation}
+      />
     </div>
   );
 }
